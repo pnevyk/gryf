@@ -404,7 +404,7 @@ where
     fn try_add_vertex(&mut self, vertex: V) -> Result<Self::VertexId, AddVertexError<V>> {
         let index = self.vertices.len();
         self.vertices.push(Vertex::new(vertex));
-        Ok(index.into())
+        Ok(IdType::from_usize(index))
     }
 
     fn try_add_edge(

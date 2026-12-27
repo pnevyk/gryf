@@ -61,18 +61,6 @@ impl IdType for ChessSquare {
 
 impl IntegerIdType for ChessSquare {}
 
-impl From<usize> for ChessSquare {
-    fn from(value: usize) -> Self {
-        ChessSquare::from_usize(value)
-    }
-}
-
-impl From<ChessSquare> for usize {
-    fn from(value: ChessSquare) -> Self {
-        value.as_usize()
-    }
-}
-
 impl fmt::Display for ChessSquare {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let file = (b'a' + self.file) as char;

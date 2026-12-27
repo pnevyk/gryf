@@ -1,7 +1,7 @@
 use std::{collections::BTreeMap, fmt, marker::PhantomData};
 
 use proptest::{
-    prelude::Rng,
+    prelude::RngExt,
     strategy::{Strategy, ValueTree},
 };
 use rustc_hash::FxHashSet;

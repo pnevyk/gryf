@@ -113,7 +113,7 @@ pub trait IdType: Clone + Ord + Hash + Debug {
 ///     }
 /// }
 /// ```
-pub trait IntegerIdType: IdType + Copy + From<usize> + Into<usize> {}
+pub trait IntegerIdType: IdType + Copy {}
 
 // For edge ids that are represented as a pair of vertex ids.
 impl<T: IdType, U: IdType> IdType for (T, U) {
@@ -395,7 +395,7 @@ where
     I: IntegerIdType,
 {
     fn as_id(&self) -> OwnableRef<'_, I> {
-        OwnableRef::Owned(I::from(*self))
+        OwnableRef::Owned(I::from_usize(*self))
     }
 }
 

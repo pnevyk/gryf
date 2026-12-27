@@ -188,7 +188,7 @@ where
     fn endpoints(&self, id: &Self::EdgeId) -> Option<(Self::VertexId, Self::VertexId)> {
         let (row, col) = self.matrix.coords(*id);
         if row < self.vertex_count() {
-            Some((row.into(), col.into()))
+            Some((IdType::from_usize(row), IdType::from_usize(col)))
         } else {
             None
         }
@@ -285,7 +285,7 @@ where
 
         let index = self.vertices.len();
         self.vertices.push(vertex);
-        Ok(index.into())
+        Ok(IdType::from_usize(index))
     }
 
     fn try_add_edge(
@@ -492,8 +492,8 @@ where
                 return Some(EdgeRef {
                     id,
                     attr,
-                    from: row.into(),
-                    to: col.into(),
+                    from: IdType::from_usize(row),
+                    to: IdType::from_usize(col),
                 });
             }
         }

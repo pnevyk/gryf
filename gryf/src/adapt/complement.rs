@@ -108,7 +108,7 @@ where
         graph.clear_edges();
 
         for (i, u) in vertices.iter().enumerate() {
-            for v in vertices.iter().skip(i) {
+            for v in vertices.iter().skip(i + 1) {
                 if !original_edges.contains(&(u.clone(), v.clone()))
                     && !original_edges.contains(&(v.clone(), u.clone()))
                 {
@@ -251,6 +251,13 @@ mod tests {
 
         assert!(complement.edge_id_any(&v0, &v3).is_some());
         assert!(complement.edge_id_any(&v0, &v2).is_some());
+
+        // The complement has no self-loops, matching `neighbors_undirected`
+        // and `edge_count` above.
+        for v in [&v0, &v1, &v2, &v3] {
+            assert!(complement.edge_id_any(v, v).is_none());
+        }
+        assert_eq!(complement.edge_count(), 2);
     }
 
     #[test]

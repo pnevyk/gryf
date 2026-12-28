@@ -78,8 +78,10 @@ impl<I: IdType, S: BuildHasher> VisitSet<I> for HashSet<I, S> {
 
 impl<I: IntegerIdType> VisitSet<I> for FixedBitSet {
     fn visit(&mut self, id: I) -> bool {
-        if self.len() < id.as_usize() {
-            self.grow(id.as_usize() - self.len());
+        if self.len() <= id.as_usize() {
+            // `grow` takes the new length in bits, so grow to `id + 1` to
+            // make the index `id` valid.
+            self.grow(id.as_usize() + 1);
         }
         !self.put(id.as_usize())
     }
@@ -93,7 +95,7 @@ impl<I: IntegerIdType> VisitSet<I> for FixedBitSet {
     }
 
     fn unvisit(&mut self, id: &I) -> bool {
-        if self.len() < id.as_usize() {
+        if self.len() <= id.as_usize() {
             return false;
         }
         let visited = self.contains(id.as_usize());
@@ -170,5 +172,33 @@ impl<T> Deref for TypedBitSet<T> {
 impl<T> DerefMut for TypedBitSet<T> {
     fn deref_mut(&mut self) -> &mut Self::Target {
         &mut self.inner
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::core::id::VertexId;
+
+    use super::*;
+
+    #[test]
+    fn fixed_bit_set_visit_beyond_capacity() {
+        let mut visited = TypedBitSet::<VertexId>::new();
+
+        // Empty set: visiting id 0 (== len) must grow instead of panicking.
+        assert!(visited.visit(VertexId::from(0usize)));
+        assert!(!visited.visit(VertexId::from(0usize)));
+        assert!(visited.is_visited(&VertexId::from(0usize)));
+
+        // Id beyond current length must grow to id + 1.
+        assert!(visited.visit(VertexId::from(5usize)));
+        assert!(visited.is_visited(&VertexId::from(5usize)));
+        assert_eq!(visited.visited_count(), 2);
+
+        // Unvisiting an id at/above the length is a no-op, not a panic.
+        assert!(!visited.unvisit(&VertexId::from(6usize)));
+        assert!(!visited.unvisit(&VertexId::from(100usize)));
+        assert!(visited.unvisit(&VertexId::from(5usize)));
+        assert!(!visited.is_visited(&VertexId::from(5usize)));
     }
 }

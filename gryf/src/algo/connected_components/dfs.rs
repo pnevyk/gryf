@@ -19,7 +19,7 @@ where
         }
 
         remaining.remove(&vertex);
-        let mut component = vec![vertex.clone()];
+        let mut component = Vec::new();
 
         let visitor = traversal.start(vertex);
 

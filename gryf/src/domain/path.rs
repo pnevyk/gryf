@@ -240,7 +240,9 @@ where
             return Err(PathError::Disconnected);
         }
 
-        if storage.is_directed() {
+        // A single isolated vertex is a valid directed path as well; its
+        // ends coincide and there is no direction to check.
+        if storage.is_directed() && ends[0] != ends[1] {
             let start = if storage.degree_directed(&ends[0], Direction::Outgoing) == 1 {
                 ends[0].clone()
             } else if storage.degree_directed(&ends[1], Direction::Outgoing) == 1 {
@@ -391,6 +393,17 @@ where
         let end = end.as_id();
         let end = end.as_ref();
 
+        // For directed graph, growing the path at its start (the first end)
+        // requires the new edge to point from the new vertex to the previous
+        // start. Determine this before `ends` is updated below; for an
+        // isolated vertex both ends coincide and the new vertex becomes the
+        // second end, so no reversing is needed.
+        let reverse = self.storage.is_directed()
+            && matches!(
+                self.ends.as_ref(),
+                Some([start, finish]) if start == end && start != finish
+            );
+
         match self.ends.as_mut() {
             Some(ends) => {
                 let end = match ends {
@@ -414,10 +427,6 @@ where
                 let u = end.clone();
                 let v = self.storage.try_add_vertex(vertex)?;
                 *end = v.clone();
-
-                // For directed graph, the edge must have the correct
-                // direction.
-                let reverse = self.storage.is_directed() && u == ends[0];
 
                 if reverse {
                     self.storage.try_add_edge(&v, &u, edge)?;
@@ -1227,5 +1236,52 @@ mod tests {
         assert_eq!(path.ends(), Some(&[v0, v]));
 
         assert!(path.edge_id_any(&v1, &v).is_some());
+    }
+
+    #[test]
+    fn check_directed_isolated() {
+        let mut graph: AdjList<(), (), Directed, DefaultId> = AdjList::new();
+
+        let v0 = graph.add_vertex(());
+
+        let path = Path::<(), (), Directed, _>::constrain(graph);
+        assert!(path.is_ok());
+        assert_eq!(path.unwrap().ends(), Some(&[v0, v0]));
+    }
+
+    #[test]
+    fn try_add_vertex_directed_at_start() {
+        let mut graph: AdjList<(), (), Directed, DefaultId> = AdjList::new();
+
+        let v0 = graph.add_vertex(());
+        let v1 = graph.add_vertex(());
+
+        graph.add_edge(&v0, &v1, ());
+
+        let mut path = Path::<(), (), Directed, _>::constrain(graph).unwrap();
+        assert_eq!(path.ends(), Some(&[v0, v1]));
+
+        let v = path.try_add_vertex((), Some(()), v0).unwrap();
+
+        // The new vertex becomes the start of the path, so the new edge must
+        // point from it to the previous start.
+        assert_eq!(path.ends(), Some(&[v, v1]));
+        assert!(path.edge_id_any(&v, &v0).is_some());
+        assert!(path.edge_id_any(&v0, &v).is_none());
+    }
+
+    #[test]
+    fn try_add_vertex_directed_isolated() {
+        let mut graph: AdjList<(), (), Directed, DefaultId> = AdjList::new();
+
+        let v0 = graph.add_vertex(());
+
+        let mut path = Path::<(), (), Directed, _>::constrain(graph).unwrap();
+
+        let v = path.try_add_vertex((), Some(()), v0).unwrap();
+
+        assert_eq!(path.ends(), Some(&[v0, v]));
+        assert!(path.edge_id_any(&v0, &v).is_some());
+        assert!(path.edge_id_any(&v, &v0).is_none());
     }
 }

@@ -550,7 +550,7 @@ mod tests {
         assert_eq!(shortest_paths.dist(prev[0]), Some(&10));
         assert_eq!(graph.neighbor_calls.get(), 21);
     }
-    
+
     #[test]
     fn prefer_dijkstra_for_undirected() {
         let mut graph = AdjList::<_, _, Undirected, _>::default();

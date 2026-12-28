@@ -129,7 +129,13 @@ where
             .enumerate()
             .find_map(|(i, edge_id)| (edge_id == &id).then_some(i))
         {
-            edges.swap_remove(i);
+            // Use `remove` instead of `swap_remove` to preserve the order of
+            // the remaining edges. In undirected graphs a self-loop is stored
+            // twice in the adjacency list of its vertex, in adjacent
+            // positions, and iterators rely on that adjacency to yield it
+            // only once. Moving the last edge into the removed position
+            // could separate the two copies of a self-loop.
+            edges.remove(i);
         }
     }
 
@@ -561,6 +567,17 @@ where
                 !Ty::is_directed() && endpoints[0] == self.to && endpoints[1] == self.from;
 
             if from_to || to_from {
+                if !Ty::is_directed() && self.from == self.to {
+                    // An undirected self-loop is stored twice in the
+                    // adjacency list (in adjacent positions), but it is a
+                    // single edge, so skip its duplicate.
+                    if let Some((next, tail)) = self.edges.split_first()
+                        && next == edge
+                    {
+                        self.edges = tail;
+                    }
+                }
+
                 return Some(*edge);
             }
         }
@@ -676,6 +693,35 @@ mod tests {
     #[test]
     fn neighbors_edge_cases_directed() {
         test_neighbors_edge_cases::<AdjList<_, _, Directed, DefaultId>>();
+    }
+
+    #[test]
+    fn neighbors_after_removing_edge_before_self_loop_undirected() {
+        let mut graph = AdjList::<_, _, Undirected, DefaultId>::new();
+
+        let v0 = graph.add_vertex(());
+        let v1 = graph.add_vertex(());
+
+        let removed = graph.add_edge(&v0, &v1, ());
+        graph.add_edge(&v0, &v1, ());
+        graph.add_edge(&v0, &v0, ());
+
+        graph.remove_edge(&removed);
+
+        // The self-loop is a single edge: it must be yielded once by both
+        // `neighbors_undirected` and `edge_id`, and the remaining `v0 - v1`
+        // edge must not be skipped.
+        let mut neighbors = graph
+            .neighbors_undirected(&v0)
+            .map(|neighbor| neighbor.id)
+            .collect::<Vec<_>>();
+        neighbors.sort_unstable();
+        assert_eq!(neighbors, vec![v0, v1]);
+
+        let self_loops = graph.edge_id(&v0, &v0).collect::<Vec<_>>();
+        assert_eq!(self_loops.len(), 1);
+        assert_eq!(graph.endpoints(&self_loops[0]), Some((v0, v0)));
+        assert_eq!(graph.degree_undirected(&v0), 3);
     }
 
     #[test]

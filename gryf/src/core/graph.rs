@@ -127,7 +127,7 @@ pub trait VertexSet: GraphBase {
         Self::VertexId: IntegerIdType,
     {
         self.vertices_by_id()
-            .map(|v| v.as_usize())
+            .map(|v| v.as_usize() + 1)
             .max()
             .unwrap_or_default()
     }
@@ -179,7 +179,7 @@ pub trait EdgeSet: GraphBase {
         Self::EdgeId: IntegerIdType,
     {
         self.edges_by_id()
-            .map(|e| e.as_usize())
+            .map(|e| e.as_usize() + 1)
             .max()
             .unwrap_or_default()
     }

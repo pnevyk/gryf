@@ -67,9 +67,11 @@ where
             if let Entry::Vacant(slot) = dist.entry(next.clone()) {
                 slot.insert(next_dist.clone());
                 pred.insert(next.clone(), vertex.clone());
+                // Enqueue only on first discovery. Enqueuing already
+                // discovered vertices again would expand them repeatedly,
+                // which blows up exponentially on layered graphs.
+                queue.push_back((next, next_dist));
             }
-
-            queue.push_back((next, next_dist));
         }
 
         // The vertex is finished.

@@ -222,14 +222,16 @@ impl<'a, G: GraphBase> Iterator for PathReconstruction<'a, G> {
 
 #[cfg(test)]
 mod tests {
+    use std::cell::Cell;
+
     use assert_matches::assert_matches;
     use proptest::prelude::*;
 
     use crate::{
         core::{
-            GraphAdd, GraphMut, VertexSet,
+            GraphAdd, GraphBase, GraphMut, Neighbors, VertexSet,
             id::{DefaultId, EdgeId, IdType, VertexId},
-            marker::{Directed, Undirected},
+            marker::{Directed, Direction, Undirected},
         },
         infra::proptest::{graph_directed, graph_undirected},
         storage::AdjList,
@@ -482,6 +484,71 @@ mod tests {
             .run(v(0));
 
         assert_matches!(shortest_paths, Err(Error::GoalNotReached));
+    }
+
+    /// Wrapper counting how many times vertices are expanded.
+    struct CountingGraph {
+        inner: AdjList<(), (), Directed, DefaultId>,
+        neighbor_calls: Cell<usize>,
+    }
+
+    impl GraphBase for CountingGraph {
+        type VertexId = VertexId;
+        type EdgeId = EdgeId;
+        type EdgeType = Directed;
+    }
+
+    impl Neighbors for CountingGraph {
+        type NeighborRef<'a>
+            = <AdjList<(), (), Directed, DefaultId> as Neighbors>::NeighborRef<'a>
+        where
+            Self: 'a;
+
+        type NeighborsIter<'a>
+            = <AdjList<(), (), Directed, DefaultId> as Neighbors>::NeighborsIter<'a>
+        where
+            Self: 'a;
+
+        fn neighbors_undirected(&self, from: &VertexId) -> Self::NeighborsIter<'_> {
+            self.neighbor_calls.set(self.neighbor_calls.get() + 1);
+            self.inner.neighbors_undirected(from)
+        }
+
+        fn neighbors_directed(&self, from: &VertexId, dir: Direction) -> Self::NeighborsIter<'_> {
+            self.neighbor_calls.set(self.neighbor_calls.get() + 1);
+            self.inner.neighbors_directed(from, dir)
+        }
+    }
+
+    #[test]
+    fn bfs_expands_each_vertex_once() {
+        let mut inner = AdjList::<(), (), Directed, DefaultId>::default();
+        let source = inner.add_vertex(());
+        let mut prev = vec![source];
+
+        for _ in 0..10 {
+            let layer = (0..2).map(|_| inner.add_vertex(())).collect::<Vec<_>>();
+            for from in &prev {
+                for to in &layer {
+                    inner.add_edge(from, to, ());
+                }
+            }
+            prev = layer;
+        }
+
+        let graph = CountingGraph {
+            inner,
+            neighbor_calls: Cell::new(0),
+        };
+
+        let shortest_paths = ShortestPaths::<u8, _>::on(&graph)
+            .unit_weight()
+            .bfs()
+            .run(source)
+            .unwrap();
+
+        assert_eq!(shortest_paths.dist(prev[0]), Some(&10));
+        assert_eq!(graph.neighbor_calls.get(), 21);
     }
 
     #[test]

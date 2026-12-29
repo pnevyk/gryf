@@ -13,7 +13,7 @@ use crate::core::{
     create::Create,
     error::{AddEdgeError, AddEdgeErrorKind, AddVertexError},
     id::{CompactIdMap, EdgeId, IntegerIdType, VertexId},
-    marker::Direction,
+    marker::{Direction, EdgeType},
     props::{NoReplace, StableId},
 };
 
@@ -429,11 +429,43 @@ where
     V: Clone,
     E: Clone,
 {
-    fn connect_vertices<F>(&mut self, connect: F)
+    fn connect_vertices<F>(&mut self, mut connect: F)
     where
         F: FnMut(&V, &V) -> Option<E>,
     {
-        self.inner.connect_vertices(connect);
+        if self.removed_vertices.is_empty() && self.removed_edges.is_empty() {
+            self.inner.connect_vertices(connect);
+            return;
+        }
+
+        // The inner storage still contains the removed vertices and edges,
+        // so delegating would offer removed vertices to the predicate,
+        // create edges incident to them, and fail to reconnect a removed
+        // edge in a single-edge storage (where the edge still exists in
+        // the inner storage). Iterate over the vertices that are actually
+        // present instead, and add edges through `Stable` itself so that
+        // removed edges are properly revived.
+        let vertices = self
+            .vertices_by_id()
+            .map(|id| {
+                let attr = self
+                    .vertex(&id)
+                    .expect("vertex from vertices_by_id exists")
+                    .clone();
+                (id, attr)
+            })
+            .collect::<Vec<_>>();
+
+        for (i, (from, from_attr)) in vertices.iter().enumerate() {
+            // Self-loops are considered too, mirroring the storages.
+            let begin = if G::EdgeType::is_directed() { 0 } else { i };
+
+            for (to, to_attr) in &vertices[begin..] {
+                if let Some(edge) = connect(from_attr, to_attr) {
+                    self.add_edge(from, to, edge);
+                }
+            }
+        }
     }
 }
 
@@ -695,5 +727,51 @@ mod tests {
 
         let e = graph.edge_id_any(&v0, &v1).unwrap();
         assert_eq!(graph.edge(&e), Some(&2));
+    }
+
+    #[test]
+    fn connect_vertices_skips_removed_vertices() {
+        let mut graph: Stable<AdjList<_, _, Undirected, DefaultId>> = Stable::new(AdjList::new());
+
+        let v0 = graph.add_vertex(0);
+        let v1 = graph.add_vertex(1);
+        let v2 = graph.add_vertex(2);
+
+        graph.remove_vertex(&v1);
+
+        let mut seen = Vec::new();
+        graph.connect_vertices(|a, b| {
+            seen.push((*a, *b));
+            Some(())
+        });
+
+        // The removed vertex must not be offered to the predicate, and no
+        // edge incident to it may be created. Remaining pairs (including
+        // self-loops) are (v0, v0), (v0, v2) and (v2, v2).
+        assert_eq!(seen, vec![(0, 0), (0, 2), (2, 2)]);
+        assert_eq!(graph.vertex_count(), 2);
+        assert_eq!(graph.edge_count(), 3);
+        assert!(graph.edge_id_any(&v0, &v1).is_none());
+        assert!(graph.edge_id_any(&v1, &v2).is_none());
+        assert!(graph.edge_id_any(&v0, &v2).is_some());
+    }
+
+    #[test]
+    fn connect_vertices_reconnects_removed_edge_in_single_edge_graph() {
+        let mut graph: Stable<AdjMatrix<_, _, Directed, DefaultId>> = Stable::new(AdjMatrix::new());
+
+        let v0 = graph.add_vertex(0);
+        let v1 = graph.add_vertex(1);
+        let e0 = graph.add_edge(&v0, &v1, 1);
+
+        graph.remove_edge(&e0);
+
+        // Should not panic even though the edge still exists in the inner
+        // storage, mirroring `add_edge` on `Stable`.
+        graph.connect_vertices(|a, b| (*a == 0 && *b == 1).then_some(2));
+
+        assert_eq!(graph.edge_count(), 1);
+        let e1 = graph.edge_id_any(&v0, &v1).unwrap();
+        assert_eq!(graph.edge(&e1), Some(&2));
     }
 }

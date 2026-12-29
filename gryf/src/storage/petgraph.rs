@@ -5,6 +5,7 @@
 //! The following graph types from petgraph are supported as storages:
 //!
 //! * [`Graph`](::petgraph::graph::Graph)
+//! * [`StableGraph`](::petgraph::stable_graph::StableGraph)
 //!
 //! The performance properties are inherited from the petgraph type.
 //!
@@ -32,3 +33,4 @@
 
 mod graph;
 mod shared;
+mod stable_graph;

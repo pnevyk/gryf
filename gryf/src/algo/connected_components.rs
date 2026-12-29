@@ -184,6 +184,17 @@ mod tests {
             "vertices connected components are not corresponding to graph vertices"
         );
 
+        // The set comparison above would hide a vertex reported twice, so
+        // also check that the components partition the vertices exactly.
+        assert_eq!(
+            connected_components
+                .iter()
+                .map(|component| component.len())
+                .sum::<usize>(),
+            graph.vertex_count(),
+            "connected components contain duplicated vertices"
+        );
+
         let n_components = connected_components.len();
         if n_components == 1 {
             assert!(
@@ -227,6 +238,17 @@ mod tests {
                 .collect::<BTreeSet<_>>(),
             graph.vertices_by_id().collect::<BTreeSet<_>>(),
             "vertices connected components are not corresponding to graph vertices"
+        );
+
+        // The set comparison above would hide a vertex reported twice, so
+        // also check that the components partition the vertices exactly.
+        assert_eq!(
+            connected_components
+                .iter()
+                .map(|component| component.len())
+                .sum::<usize>(),
+            graph.vertex_count(),
+            "connected components contain duplicated vertices"
         );
 
         let n_components = connected_components.len();

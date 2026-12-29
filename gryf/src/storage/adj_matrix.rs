@@ -186,8 +186,12 @@ where
     }
 
     fn endpoints(&self, id: &Self::EdgeId) -> Option<(Self::VertexId, Self::VertexId)> {
+        if !self.matrix.contains(*id) {
+            return None;
+        }
+
         let (row, col) = self.matrix.coords(*id);
-        if row < self.vertex_count() {
+        if row < self.vertex_count() && col < self.vertex_count() {
             Some((row.into(), col.into()))
         } else {
             None
@@ -590,11 +594,11 @@ mod raw {
         }
 
         pub fn contains(&self, index: usize) -> bool {
-            self.flags[index]
+            matches!(self.flags.get(index), Some(flag) if *flag)
         }
 
         pub fn get(&self, index: usize) -> Option<&T> {
-            if self.flags[index] {
+            if self.contains(index) {
                 // SAFETY: self.flags and self.data are consistent with each
                 // other. If self.flags confirms that there is an item at given
                 // index, then the corresponding data are guaranteed to be
@@ -606,7 +610,7 @@ mod raw {
         }
 
         pub fn get_mut(&mut self, index: usize) -> Option<&mut T> {
-            if self.flags[index] {
+            if self.contains(index) {
                 // SAFETY: See FlaggedVec::get.
                 Some(unsafe { self.data[index].assume_init_mut() })
             } else {
@@ -646,7 +650,7 @@ mod raw {
         }
 
         pub fn remove(&mut self, index: usize) -> Option<T> {
-            if self.fetch_set(index, false) {
+            if index < self.len() && self.fetch_set(index, false) {
                 let slot = &mut self.data[index];
                 let prev = mem::replace(slot, MaybeUninit::uninit());
                 // SAFETY: See FlaggedVec::get.
@@ -880,7 +884,7 @@ mod raw {
         Id::EdgeId: IntegerIdType,
     {
         pub fn contains(&self, id: Id::EdgeId) -> bool {
-            self.data[id.as_usize()]
+            matches!(self.data.get(id.as_usize()), Some(flag) if *flag)
         }
 
         pub fn index(&self, row: usize, col: usize) -> Id::EdgeId {
@@ -960,6 +964,39 @@ mod tests {
     #[test]
     fn neighbors_edge_cases_directed() {
         test_neighbors_edge_cases::<AdjMatrix<_, _, Directed, DefaultId>>();
+    }
+
+    #[test]
+    fn absent_edge_has_no_endpoints() {
+        let mut graph = AdjMatrix::<(), (), Directed, DefaultId>::new();
+
+        let v0 = graph.add_vertex(());
+        let v1 = graph.add_vertex(());
+        let edge = graph.add_edge(&v0, &v1, ());
+
+        assert_eq!(graph.endpoints(&edge), Some((v0, v1)));
+
+        // The reverse edge (v1 -> v0) was never added; with the initial
+        // matrix capacity of 8 its id would be 1 * 8 + 0.
+        assert_eq!(graph.endpoints(&8.into()), None);
+        assert!(!graph.contains_edge(&8.into()));
+
+        // Padding cell (v0 -> v7) beyond the vertex count.
+        assert_eq!(graph.endpoints(&7.into()), None);
+
+        // Id far beyond the matrix storage must not panic.
+        assert_eq!(graph.endpoints(&10_000.into()), None);
+        assert!(!graph.contains_edge(&10_000.into()));
+        assert_eq!(graph.edge(&10_000.into()), None);
+        assert_eq!(graph.remove_edge(&10_000.into()), None);
+
+        // Undirected: (v1, v0) has id 1 and was never added.
+        let mut graph = AdjMatrix::<(), (), Undirected, DefaultId>::new();
+        graph.add_vertex(());
+        graph.add_vertex(());
+
+        assert_eq!(graph.endpoints(&1.into()), None);
+        assert!(!graph.contains_edge(&1.into()));
     }
 
     #[test]

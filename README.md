@@ -143,6 +143,9 @@ use gryf::storage::AdjMatrix;
 let mut graph = Graph::new_undirected_in(AdjMatrix::default());
 ```
 
+The `petgraph` feature opts in to the
+[petgraph integration](https://docs.rs/gryf/latest/gryf/storage/petgraph/).
+
 ## Alternatives (and inspiration)
 
 * [petgraph](https://crates.io/crates/petgraph)

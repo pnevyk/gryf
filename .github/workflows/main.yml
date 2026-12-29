@@ -64,7 +64,7 @@ jobs:
       - name: Cargo doc
         env:
           RUSTDOCFLAGS: -D warnings
-        run: cargo doc --no-deps --document-private-items --workspace
+        run: cargo doc --no-deps --document-private-items --workspace --features petgraph
 
   test:
     name: Test (${{ matrix.rust }})

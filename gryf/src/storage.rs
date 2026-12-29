@@ -13,6 +13,10 @@
 //! * [Adjacency list](adj_list)
 //! * [Adjacency matrix](adj_matrix)
 //! * [Edge list](edge_list)
+#![cfg_attr(
+    feature = "petgraph",
+    doc = "* [petgraph's graphs](self::petgraph) (requires the `petgraph` feature)"
+)]
 //!
 //! The **adjacency list** provides fast vertex and edge insertion and very fast
 //! graph traversal algorithms, especially on sparser graphs. The **adjacency
@@ -49,6 +53,8 @@ pub mod adj_list;
 pub mod adj_matrix;
 pub mod edge_list;
 pub mod implicit;
+#[cfg(feature = "petgraph")]
+pub mod petgraph;
 mod shared;
 pub mod stable;
 

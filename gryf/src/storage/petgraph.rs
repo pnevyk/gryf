@@ -6,6 +6,7 @@
 //!
 //! * [`Graph`](::petgraph::graph::Graph)
 //! * [`StableGraph`](::petgraph::stable_graph::StableGraph)
+//! * [`MatrixGraph`](::petgraph::matrix_graph::MatrixGraph)
 //!
 //! The performance properties are inherited from the petgraph type.
 //!
@@ -32,5 +33,6 @@
 //! ```
 
 mod graph;
+mod matrix_graph;
 mod shared;
 mod stable_graph;

@@ -277,6 +277,16 @@ mod tests {
     }
 
     #[test]
+    fn edge_bound() {
+        let graph = create_graph();
+        let bound = graph.edge_bound();
+        let graph = Transpose::new(graph);
+
+        assert_eq!(graph.edge_bound(), bound);
+        assert!(graph.edge_bound() >= graph.edge_count());
+    }
+
+    #[test]
     fn edges() {
         let graph = Transpose::new(create_graph());
         let mut edges = graph
